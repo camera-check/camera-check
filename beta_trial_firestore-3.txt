@@ -1,0 +1,38 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function verified() { return request.auth != null && request.auth.token.email_verified == true; }
+    function admin() { return verified() && request.auth.token.email == 'okiyuki39@gmail.com'; }
+    function registered() { return verified() && exists(/databases/$(database)/documents/staffAccess/$(request.auth.token.email)); }
+    function owner() { return registered() && resource.data.ownerUid == request.auth.uid; }
+    function editor() { return verified() && request.auth.token.email in resource.data.get('editors', []); }
+    match /staffAccess/{email} {
+      allow get: if admin() || (verified() && request.auth.token.email == email);
+      allow list, create, update, delete: if admin();
+    }
+    match /projects/{id} {
+      allow get: if true;
+      allow list: if admin() || owner();
+      allow create: if admin() || (registered() && request.resource.data.ownerUid == request.auth.uid && request.resource.data.ownerEmail == request.auth.token.email && request.resource.data.keys().hasOnly(['payload','editors','archived','ownerUid','ownerEmail']) && request.resource.data.payload is string && request.resource.data.editors == [] && request.resource.data.archived == false);
+      allow update: if admin() || (owner() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['payload','editors','archived']) && request.resource.data.payload is string && request.resource.data.editors is list && request.resource.data.archived is bool) || (editor() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['payload']) && request.resource.data.payload is string);
+      allow delete: if admin() || owner();
+    }
+    function betaActive() {
+      return verified() && exists(/databases/$(database)/documents/betaAccess/$(request.auth.token.email)) && get(/databases/$(database)/documents/betaAccess/$(request.auth.token.email)).data.status == 'approved' && get(/databases/$(database)/documents/betaAccess/$(request.auth.token.email)).data.expiresAt > request.time;
+    }
+    function betaOwner() { return verified() && resource.data.ownerUid == request.auth.uid; }
+    match /betaAccess/{email} {
+      allow get: if admin() || (verified() && request.auth.token.email == email);
+      allow list, delete: if admin();
+      allow create: if admin() || (verified() && request.auth.token.email == email && request.resource.data.keys().hasOnly(['name','company','status']) && request.resource.data.status == 'pending' && request.resource.data.name is string && request.resource.data.company is string);
+      allow update: if admin() || (verified() && request.auth.token.email == email && resource.data.status == 'approved' && resource.data.expiresAt <= request.time && request.resource.data.status == 'pending' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','company','status']) && request.resource.data.name is string && request.resource.data.company is string);
+    }
+    match /betaProjects/{id} {
+      allow get: if admin() || betaOwner() || editor() || (betaActive() && resource == null);
+      allow list: if admin() || betaOwner();
+      allow create: if admin() || (betaActive() && request.resource.data.ownerUid == request.auth.uid && request.resource.data.ownerEmail == request.auth.token.email && request.resource.data.keys().hasOnly(['payload','editors','archived','ownerUid','ownerEmail']) && request.resource.data.payload is string && request.resource.data.editors == [] && request.resource.data.archived == false);
+      allow update: if admin() || (betaActive() && ((betaOwner() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['payload','editors','archived']) && request.resource.data.payload is string && request.resource.data.editors is list && request.resource.data.archived is bool) || (editor() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['payload']) && request.resource.data.payload is string)));
+      allow delete: if admin() || (betaActive() && betaOwner());
+    }
+  }
+}
