@@ -1,0 +1,56 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover"><title>CAMERA CHECK | BF TEST</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b121d;color:#f4f7fd;font:15px system-ui,sans-serif;font-variant-numeric:tabular-nums}main{max-width:850px;margin:auto;padding:14px 12px 40px}button,input{font:inherit;font-weight:700;color:inherit;border-radius:10px;background:#202e41;border:1px solid #37475d;min-height:44px;padding:7px 10px;cursor:pointer;touch-action:manipulation}button:active{filter:brightness(1.4)}button:disabled{opacity:.44;cursor:default}header,.row{display:flex;align-items:center;justify-content:space-between;gap:5px}header{font:bold 12px system-ui;letter-spacing:1.4px;color:#aabbd2}header span{color:#ffd286;background:#362b1e;padding:4px 8px;border-radius:5px}h1{font-size:22px;margin:10px 0}h2{font-size:16px;margin:15px 0 9px}small,p{font-size:13px;color:#adbed2}p{margin:8px 0}#pair,.actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.a{--ink:#76bcff;--bg:#112d4a}.b{--ink:#ffbb68;--bg:#392819}article{padding:9px;border-radius:15px;background:var(--bg);border:1px solid color-mix(in srgb,var(--ink) 50%,transparent);box-shadow:inset 0 3px var(--ink);text-align:center}article button{padding:5px 2px}.name,.pick{background:none;border:0;color:var(--ink);width:100%}.name{min-height:36px;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pick{display:block;padding:0 0 10px;color:white}.pick strong{display:block;font-size:clamp(42px,12vw,60px);line-height:1.15}.pick span{color:var(--ink);font-size:13px}.actions{grid-template-columns:1.3fr 1fr;gap:6px}.actions button{font-size:18px;min-height:53px}.ok{background:#46ddae;color:#062f28;border-color:#46ddae}.ng{background:#481f2a;color:#ff9ea6;border-color:#a65060}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.grid button{padding:6px 0;font-size:19px}.grid small{display:block;font-weight:500;font-size:12px;color:inherit;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.grid button{min-width:0}.grid .a,.grid .b{background:var(--bg);border-color:var(--ink);color:var(--ink)}.grid .ok{background:#103b33;color:#64ebbe;border-color:#23775e}.grid .out{background:repeating-linear-gradient(130deg,#202938 0 4px,#151e2c 4px 8px);opacity:.7}.log{display:grid;grid-template-columns:55px 1fr 54px 52px;align-items:center;gap:5px;padding:10px 4px;border-bottom:1px solid #253347}.log b{color:var(--ink);overflow-wrap:anywhere}.log time{font-size:13px;text-align:right;color:#b5c3d6}.summary{font-size:13px;color:#c5d2e5;margin:6px 0 10px}#notice{font-size:14px;padding:10px;background:#172233;border-radius:10px;margin-top:9px;min-height:44px;display:flex;align-items:center;justify-content:center}dialog{width:min(94vw,420px);background:#131e2d;color:white;border:1px solid #445574;border-radius:16px;padding:15px;max-height:90dvh}dialog::backdrop{background:#000a}dialog h2{margin-top:0}dialog button{margin:3px 0}dialog input{width:100%;font-size:16px}dialog .row{margin-top:8px;flex-wrap:wrap}.wide{width:100%}#undo{font-size:13px}.bar{height:5px;background:#25364b;border-radius:6px;overflow:hidden;margin-bottom:12px}.bar div{height:100%;background:#46ddae}footer{margin:22px 0;text-align:center}
+@media(min-width:650px){#panels{display:grid;grid-template-columns:1fr 1fr;gap:18px}#pair{margin-top:12px}main{padding:12px 18px}.grid{gap:8px}}
+@media(max-height:480px){header{display:none}main{padding-top:4px}h1{font-size:18px;margin:3px 0}.pick strong{font-size:36px}.grid button{font-size:16px}.actions button{min-height:44px}#pair{margin-top:0}h2{margin-top:6px}}
+</style>
+<main><header>CAMERA CHECK <span>TEST</span></header><div class="row"><h1>BF チェック</h1><button id="undo">↶ 元に戻す</button></div>
+<div id="summary" class="summary"></div><div class="bar"><div id="progress"></div></div>
+<div id="panels"><section><div id="pair"></div><div role="status" id="notice"></div><p>カメラ番号で担当変更 ／ 名前でVE名を編集</p></section>
+<section><h2>カメラ一覧</h2><div class="grid" id="grid"></div><p>番号を押して担当を選択。NGも再調整できます。</p></section></div>
+<h2>判定履歴</h2><div id="history"></div><footer><button id="reset">最初から試す</button><p>テスト用の12台のみ。本番案件には送信されません。</p></footer></main>
+<dialog id="modal"></dialog>
+<script>
+const $=id=>document.getElementById(id),modal=$('modal'),key='bf-test-v1';
+const first=()=>({names:['VE1','VE2'],live:[2,5],results:{},logs:[]});
+let s=first(),past=[];try{let saved=JSON.parse(sessionStorage.getItem(key));if(saved&&saved.live&&saved.logs)s=saved}catch{}
+const ids=Array.from({length:12},(_,i)=>i+1),out=n=>n>=10,color=i=>i?'b':'a';
+function make(tag,parent,text,cls=''){let e=document.createElement(tag);e.textContent=text;e.className=cls;parent.append(e);return e}
+function btn(p,t,fn,c='',off=false){let e=make('button',p,t,c);e.onclick=fn;e.disabled=off;return e}
+function change(fn,msg){past.push(JSON.stringify(s));if(past.length>60)past.shift();fn();modal.close();render(msg)}
+function box(t){modal.replaceChildren();make('h2',modal,t);if(!modal.open)modal.showModal()}
+function cancel(){btn(modal,'キャンセル',()=>modal.close(),'wide')}
+function assign(i,n){
+ if(out(n)||s.live.includes(n))return;
+ const run=()=>change(()=>{s.live[i]=n;delete s.results[n]},s.names[i]+'　'+n+'C 調整中');
+ if(s.live[i]||s.results[n]){box(n+'C を '+s.names[i]+' にセット');if(s.live[i])make('p',modal,s.live[i]+'C は未確認に戻ります。');if(s.results[n])make('p',modal,'前回の判定は履歴に残ります。');btn(modal,'調整を始める',run,'wide ok');cancel()}else run()
+}
+function finish(i,n,r){
+ if(!n||s.live[i]!==n)return;
+ let name=s.names[i],time=new Date().toTimeString().slice(0,5);
+ change(()=>{s.live[i]=null;s.results[n]=r;s.logs.unshift({n,i,name,time,r})},n+'C　BF '+r+'　'+name+'　'+time)
+}
+function rename(i){box('担当者名');let e=make('input',modal,'');e.maxLength=10;e.value=s.names[i];const save=()=>{let a=e.value.trim();if(!a||a===s.names[1-i]){e.setCustomValidity('別の名前を入力してください');e.reportValidity();return}change(()=>s.names[i]=a,'担当者名を変更しました')};e.oninput=()=>e.setCustomValidity('');e.onkeydown=x=>{if(x.key==='Enter'&&!x.isComposing)save()};btn(modal,'保存',save,'wide ok');cancel();e.select()}
+function pick(i){box(s.names[i]+' のカメラを選択');let g=make('div',modal,'','grid');for(let n of ids)if(!out(n))tile(g,n,()=>assign(i,n),s.live.includes(n));if(s.live[i])btn(modal,'担当を外して未確認に戻す',()=>change(()=>s.live[i]=null,'担当を解除しました'),'wide');cancel()}
+function choose(n){const i=s.live.indexOf(n);if(i>=0)return pick(i);box(n+'C の担当を選択');for(let j of [0,1])btn(modal,s.names[j]+(s.live[j]?'　'+s.live[j]+'C から変更':'　空き'),()=>assign(j,n),'wide');cancel()}
+function tile(g,n,fn,disabled=false){let i=s.live.indexOf(n),r=s.results[n],c=out(n)?'out':i>=0?color(i):r?r.toLowerCase():'',e=btn(g,n+'C',fn,c,disabled||out(n));make('small',e,out(n)?['E 対象外','RF 対象外','EF 対象外'][n-10]:i>=0?s.names[i]:r==='OK'?'✓ OK':r==='NG'?'× NG':'未確認')}
+function render(msg){
+ try{sessionStorage.setItem(key,JSON.stringify(s))}catch{}
+ $('undo').disabled=!past.length;
+ let ok=Object.values(s.results).filter(x=>x==='OK').length,ng=Object.keys(s.results).length-ok,busy=s.live.filter(Boolean).length;
+ $('summary').textContent='OK '+ok+'/9　NG '+ng+'　調整中 '+busy+'　未確認 '+(9-ok-ng-busy);
+ $('progress').style.width=ok/9*100+'%';
+ for(let id of ['pair','grid','history'])$(id).replaceChildren();
+ s.live.forEach((n,i)=>{
+ let p=make('article',$('pair'),'',color(i));btn(p,s.names[i]+' ✎',()=>rename(i),'name');
+ let b=btn(p,'',()=>pick(i),'pick');make('strong',b,n?n+'C':'＋');make('span',b,n?'調整中 ▾':'カメラを選択');
+ let a=make('div',p,'','actions');btn(a,'✓ OK',()=>finish(i,n,'OK'),'ok',!n);btn(a,'× NG',()=>finish(i,n,'NG'),'ng',!n)
+ });
+ for(let n of ids)tile($('grid'),n,()=>choose(n));
+ if(!s.logs.length)make('p',$('history'),'判定すると、ここにカメラ・担当・結果・時刻が残ります。');
+ for(let l of s.logs){let d=make('div',$('history'), '','log '+color(l.i));make('strong',d,l.n+'C');make('b',d,l.name);make('strong',d,l.r).style.color=l.r==='OK'?'#64ebbe':'#ff9ea6';make('time',d,l.time)}
+ $('notice').textContent=msg||(!s.logs.length&&s.live[1]===5?'まずは右の5Cで「✓ OK」を押してみよう':'担当ごとにOK・NGを記録できます')
+}
+$('undo').onclick=()=>{if(past.length){s=JSON.parse(past.pop());render('直前の操作を取り消しました')}};
+$('reset').onclick=()=>{box('2C・5Cの調整中に戻しますか？');btn(modal,'リセット',()=>change(()=>s=first(),'2C・5C 調整中'),'wide');cancel()};render();
+</script></html>
